@@ -1,0 +1,2 @@
+# Optional: background removal for `scripts/evaluate.py --crop` (downloads a ~170 MB model on first use).
+rembg[cpu]>=2.0
