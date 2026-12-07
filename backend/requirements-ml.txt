@@ -1,0 +1,9 @@
+# AI matching models (large download: PyTorch + model weights, about 1-2 GB in total).
+# The API still runs without these; matching endpoints then return 503.
+#
+# On Windows and macOS, the PyPI "torch" wheel is CPU-only, which is what we want.
+# On Linux servers, install the CPU build first to avoid the large CUDA build:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+open_clip_torch>=2.24
+sentence-transformers>=3.0
