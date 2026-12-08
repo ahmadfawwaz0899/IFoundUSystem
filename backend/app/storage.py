@@ -44,7 +44,12 @@ class SupabaseStorage:
             raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required")
         self.base = f"{supabase_url.rstrip('/')}/storage/v1"
         self.bucket = bucket
-        self.headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
+        if service_key.startswith("sb_"):
+            # New-style secret key (sb_secret_...): not a JWT, so it goes only in the apikey header.
+            self.headers = {"apikey": service_key}
+        else:
+            # Legacy service_role key (a JWT).
+            self.headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
 
     def save(self, path: str, data: bytes, content_type: str = "image/jpeg") -> str:
         resp = httpx.post(
