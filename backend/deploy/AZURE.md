@@ -53,7 +53,7 @@ If PowerShell refuses to run scripts, allow it for this window only:
 Set-ExecutionPolicy -Scope Process Bypass
 ```
 
-The first run takes 5-10 minutes. At the end it prints the API address, for example `https://ifoundu-api.<random>.southeastasia.azurecontainerapps.io`.
+The first run takes 5-10 minutes. At the end it prints the API address, for example `https://ifoundu-api.<random>.malaysiawest.azurecontainerapps.io`.
 
 To deploy new code: push to `main`, wait for the green tick in **Actions**, then run the same command again.
 
@@ -109,6 +109,7 @@ az containerapp logs show -n ifoundu-api -g ifoundu-rg --follow
 - `/health` works but data calls fail: check `DATABASE_URL` in `backend\.env`, then rerun the script.
 - Browser shows a CORS error: add the frontend address with `-CorsOrigins` and rerun.
 - Deploy fails with an image pull error: the ghcr.io package is still private, or the GitHub build has not finished.
+- `RequestDisallowedByAzure` / region not allowed: Azure for Students allows only malaysiawest, indonesiacentral, centralindia, koreacentral and uaenorth. Pass one with `-Location`.
 - Out of memory in the logs: raise memory to 3 GB: `az containerapp update -n ifoundu-api -g ifoundu-rg --cpu 1.5 --memory 3.0Gi`.
 
 ## Cost

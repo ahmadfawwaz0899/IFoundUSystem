@@ -18,7 +18,8 @@ ifoundu-api package is Public. Run it again to deploy a new version.
 #>
 param(
     [string]$ResourceGroup = "ifoundu-rg",
-    [string]$Location = "southeastasia",
+    # Azure for Students only allows: malaysiawest, indonesiacentral, centralindia, koreacentral, uaenorth
+    [string]$Location = "malaysiawest",
     [string]$AppName = "ifoundu-api",
     [string]$Image = "ghcr.io/ahmadfawwaz0899/ifoundu-api:latest",
     [string]$CorsOrigins = "http://localhost:5173"
@@ -49,7 +50,10 @@ foreach ($p in "Microsoft.App", "Microsoft.OperationalInsights") {
 }
 
 Write-Host "2/5 Resource group $ResourceGroup in $Location..."
-Invoke-Az group create --name $ResourceGroup --location $Location --only-show-errors --output none
+# An existing group keeps its own location; the app itself still goes to $Location.
+if ((az group exists --name $ResourceGroup) -ne "true") {
+    Invoke-Az group create --name $ResourceGroup --location $Location --only-show-errors --output none
+}
 
 $exists = az containerapp list --resource-group $ResourceGroup --query "[?name=='$AppName'].name" -o tsv
 if (-not $exists) {
