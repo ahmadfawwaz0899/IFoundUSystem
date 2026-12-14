@@ -22,7 +22,7 @@ param(
     [string]$Location = "malaysiawest",
     [string]$AppName = "ifoundu-api",
     [string]$Image = "ghcr.io/ahmadfawwaz0899/ifoundu-api:latest",
-    [string]$CorsOrigins = "http://localhost:5173"
+    [string]$CorsOrigins = "http://localhost:5173,https://ifoundu.vercel.app"
 )
 
 $ErrorActionPreference = "Stop"
