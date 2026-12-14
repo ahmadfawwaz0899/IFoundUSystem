@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 dev-dist
+.vercel
 *.local
 
 # Environment files (keep .env.example committed)
