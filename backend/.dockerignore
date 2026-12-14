@@ -1,0 +1,16 @@
+# Never put secrets in the image
+.env
+.env.*
+!.env.example
+
+# Not needed to run the API
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+scripts/
+sql/
+uploads/
+deploy/
+Dockerfile
+.dockerignore
