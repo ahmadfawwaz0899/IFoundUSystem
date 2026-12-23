@@ -43,6 +43,32 @@ function Invoke-Az {
     if ($LASTEXITCODE -ne 0) { throw "Command failed: az $($args[0]) $($args[1])" }
 }
 
+function Resolve-ImageDigest([string]$Ref) {
+    # Azure keeps a cached copy of a tag such as :latest, so a redeploy can silently run old
+    # code. Deploying the exact digest (ghcr.io/owner/name@sha256:...) always gets the new image.
+    if ($Ref -notmatch '^ghcr\.io/([^:@]+):([^:@]+)$') { return $Ref }
+    $repo = $Matches[1]; $tag = $Matches[2]
+    $token = (Invoke-RestMethod -TimeoutSec 30 "https://ghcr.io/token?scope=repository:${repo}:pull").token
+    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Method Head "https://ghcr.io/v2/$repo/manifests/$tag" `
+        -Headers @{ Authorization = "Bearer $token"; Accept = "application/vnd.oci.image.index.v1+json" }
+    $digest = [string]$r.Headers["Docker-Content-Digest"]
+    if ($digest -notmatch '^sha256:[0-9a-f]{64}$') { throw "Could not read the image digest of $Ref" }
+    return "ghcr.io/$repo@$digest"
+}
+
+# Stop if GitHub is still building: the newest image would not be ready yet.
+$runs = $null
+try {
+    $runs = Invoke-RestMethod -TimeoutSec 30 "https://api.github.com/repos/ahmadfawwaz0899/IFoundUSystem/actions/workflows/backend-image.yml/runs?per_page=1&branch=main"
+} catch { Write-Warning "Could not check the GitHub build. Make sure it is green in Actions." }
+if ($runs -and $runs.workflow_runs) {
+    $run = $runs.workflow_runs[0]
+    if ($run.status -ne "completed") { throw "GitHub is still building the image. Wait for the green tick in Actions, then run this again." }
+    if ($run.conclusion -ne "success") { throw "The last GitHub build did not succeed ($($run.conclusion)). Check the Actions tab." }
+}
+$Image = Resolve-ImageDigest $Image
+Write-Host "Image: $Image"
+
 Write-Host "1/5 Preparing Azure (Container Apps extension and providers)..."
 Invoke-Az extension add --name containerapp --upgrade --only-show-errors
 foreach ($p in "Microsoft.App", "Microsoft.OperationalInsights") {
@@ -67,10 +93,8 @@ if (-not $exists) {
 Write-Host "4/5 Secrets, settings and newest image..."
 Invoke-Az containerapp secret set --name $AppName --resource-group $ResourceGroup `
     --secrets "db-url=$($cfg.DATABASE_URL)" "sb-secret=$($cfg.SUPABASE_SERVICE_ROLE_KEY)" --output none
-# A new revision suffix makes Azure pull :latest again even though the tag did not change.
-$suffix = "r" + (Get-Date -Format "MMddHHmmss")
 Invoke-Az containerapp update --name $AppName --resource-group $ResourceGroup `
-    --image $Image --revision-suffix $suffix `
+    --image $Image `
     --cpu 1.0 --memory 2.0Gi --min-replicas 0 --max-replicas 1 `
     --set-env-vars "DATABASE_URL=secretref:db-url" "SUPABASE_SERVICE_ROLE_KEY=secretref:sb-secret" `
     "SUPABASE_URL=$($cfg.SUPABASE_URL)" "STORAGE_BACKEND=supabase" "SUPABASE_STORAGE_BUCKET=ifoundu" `
