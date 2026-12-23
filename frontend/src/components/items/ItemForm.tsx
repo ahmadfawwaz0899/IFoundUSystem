@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { CATEGORIES, CATEGORY_VALUES, categoryLabel } from '@/lib/categories'
+import { buildLocationName, parseLocationName } from '@/lib/campusPlaces'
 import { formatDate, todayIso } from '@/lib/format'
 import {
   compressImage,
@@ -36,6 +37,7 @@ import {
 } from '@/lib/images'
 import { cn } from '@/lib/utils'
 import type { Item, ItemImage, ItemType } from '@/types/api'
+import { PlacePicker, type PlaceSelection } from './PlacePicker'
 import { TypeBadge } from './TypeBadge'
 
 const itemFormSchema = z
@@ -106,6 +108,18 @@ export function ItemForm({
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const initialParsedPlace = initialItem?.location_name
+    ? parseLocationName(initialItem.location_name)
+    : null
+  const [placeSelection, setPlaceSelection] = useState<PlaceSelection>(() => {
+    if (!initialItem?.location_name) return null
+    return initialParsedPlace ? { kind: 'place', place: initialParsedPlace.place } : { kind: 'other' }
+  })
+  const [placeDetail, setPlaceDetail] = useState<string>(() => initialParsedPlace?.detail ?? '')
+  const [otherLocationText, setOtherLocationText] = useState<string>(() =>
+    initialItem?.location_name && !initialParsedPlace ? initialItem.location_name : '',
+  )
 
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
@@ -207,6 +221,50 @@ export function ItemForm({
     setDeletedImageIds((prev) => [...prev, id])
   }
 
+  function handlePlaceChange(next: PlaceSelection) {
+    const wasOther = placeSelection?.kind === 'other'
+    setPlaceSelection(next)
+
+    if (next?.kind === 'place') {
+      form.setValue('location_name', buildLocationName(next.place, placeDetail), {
+        shouldValidate: true,
+      })
+      form.setValue('latitude', next.place.lat)
+      form.setValue('longitude', next.place.lng)
+      return
+    }
+
+    if (next?.kind === 'other') {
+      if (!wasOther) {
+        // Clear coordinates from any previously chosen campus place so the post never keeps stale GPS.
+        form.setValue('latitude', null)
+        form.setValue('longitude', null)
+        form.setValue('location_name', otherLocationText, { shouldValidate: false })
+        form.clearErrors('location_name')
+      }
+      return
+    }
+
+    form.setValue('location_name', '')
+    form.setValue('latitude', null)
+    form.setValue('longitude', null)
+  }
+
+  function handleDetailChange(raw: string) {
+    const detail = raw.slice(0, 120)
+    setPlaceDetail(detail)
+    if (placeSelection?.kind === 'place') {
+      form.setValue('location_name', buildLocationName(placeSelection.place, detail), {
+        shouldValidate: true,
+      })
+    }
+  }
+
+  function handleOtherLocationChange(value: string) {
+    setOtherLocationText(value)
+    form.setValue('location_name', value, { shouldValidate: true })
+  }
+
   function handleUseMyLocation() {
     if (!navigator.geolocation) {
       toast.error('Location is not supported by your browser.')
@@ -279,14 +337,14 @@ export function ItemForm({
               <button
                 type="button"
                 onClick={() => {
-                  if (done) setStep(s.id)
+                  if (done || mode === 'edit') setStep(s.id)
                 }}
-                disabled={!done && !active}
+                disabled={!done && !active && mode !== 'edit'}
                 className={cn(
                   'flex items-center gap-1.5 text-left text-xs font-medium transition-colors',
                   active && 'text-primary',
-                  done && 'text-foreground',
-                  !active && !done && 'text-muted-foreground',
+                  (done || mode === 'edit') && !active && 'text-foreground',
+                  !active && !done && mode !== 'edit' && 'text-muted-foreground',
                 )}
               >
                 <span
@@ -523,52 +581,96 @@ export function ItemForm({
       {step === 3 && (
         <div className="space-y-4">
           <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="location_name">
-                {itemType === 'found' ? 'Where was it found?' : 'Where did you lose it?'}{' '}
-                <span className="text-destructive">*</span>
-              </Label>
-              <div className="relative">
-                <MapPin className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
-                <Input
-                  id="location_name"
-                  placeholder="e.g. Library level 2, near the printers"
-                  maxLength={200}
-                  className="h-11 rounded-xl pl-9"
-                  {...form.register('location_name')}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="campus-place-picker">
+                  {itemType === 'found' ? 'Where was it found?' : 'Where did you lose it?'}{' '}
+                  <span className="text-destructive">*</span>
+                </Label>
+                <PlacePicker
+                  id="campus-place-picker"
+                  value={placeSelection}
+                  onChange={handlePlaceChange}
+                  invalid={Boolean(form.formState.errors.location_name) && placeSelection?.kind !== 'other'}
+                  describedBy={form.formState.errors.location_name ? 'location-error' : undefined}
                 />
-              </div>
-              {form.formState.errors.location_name && (
-                <p className="text-xs font-medium text-destructive">
-                  {form.formState.errors.location_name.message}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleUseMyLocation}
-                  disabled={locating}
-                  className="h-9 rounded-lg"
-                >
-                  {locating ? <Loader2 className="size-3.5 animate-spin" /> : <Navigation className="size-3.5" />}
-                  Use my location
-                </Button>
-                {latVal != null && lngVal != null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      form.setValue('latitude', null)
-                      form.setValue('longitude', null)
-                    }}
-                    className="text-xs text-muted-foreground underline"
-                  >
-                    GPS attached ({latVal.toFixed(3)}, {lngVal.toFixed(3)}) · Clear
-                  </button>
+                {form.formState.errors.location_name && placeSelection?.kind !== 'other' && (
+                  <p id="location-error" className="text-xs font-medium text-destructive">
+                    {form.formState.errors.location_name.message}
+                  </p>
                 )}
               </div>
+
+              {placeSelection?.kind === 'place' && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="location-detail">More detail (optional)</Label>
+                    <span className="text-xs text-muted-foreground">{placeDetail.length}/120</span>
+                  </div>
+                  <Input
+                    id="location-detail"
+                    value={placeDetail}
+                    onChange={(e) => handleDetailChange(e.target.value)}
+                    placeholder="e.g. Level 2, near the printers"
+                    maxLength={120}
+                    className="h-11 rounded-xl"
+                  />
+                </div>
+              )}
+
+              {placeSelection?.kind === 'other' && (
+                <div className="space-y-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="location_name">
+                      Place name <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <MapPin className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
+                      <Input
+                        id="location_name"
+                        value={otherLocationText}
+                        onChange={(e) => handleOtherLocationChange(e.target.value)}
+                        placeholder="e.g. LRT Gombak station, outside campus"
+                        maxLength={200}
+                        aria-invalid={Boolean(form.formState.errors.location_name) || undefined}
+                        aria-describedby={form.formState.errors.location_name ? 'location-error' : undefined}
+                        className="h-11 rounded-xl pl-9"
+                      />
+                    </div>
+                    {form.formState.errors.location_name && (
+                      <p id="location-error" className="text-xs font-medium text-destructive">
+                        {form.formState.errors.location_name.message}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-0.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleUseMyLocation}
+                      disabled={locating}
+                      className="h-9 rounded-lg"
+                    >
+                      {locating ? <Loader2 className="size-3.5 animate-spin" /> : <Navigation className="size-3.5" />}
+                      Use my location
+                    </Button>
+                    {latVal != null && lngVal != null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          form.setValue('latitude', null)
+                          form.setValue('longitude', null)
+                        }}
+                        className="text-xs text-muted-foreground underline"
+                      >
+                        GPS attached ({latVal.toFixed(3)}, {lngVal.toFixed(3)}) · Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -660,8 +762,12 @@ export function ItemForm({
 
         {step < 3 ? (
           <Button
+            key="step-next"
             type="button"
-            onClick={() => void goNext()}
+            onClick={(e) => {
+              e.preventDefault()
+              void goNext()
+            }}
             disabled={compressing}
             className="h-12 flex-1 rounded-xl"
           >
@@ -669,7 +775,7 @@ export function ItemForm({
             <ArrowRight className="size-4" />
           </Button>
         ) : (
-          <Button type="submit" disabled={submitting} className="h-12 flex-1 rounded-xl">
+          <Button key="step-submit" type="submit" disabled={submitting} className="h-12 flex-1 rounded-xl">
             {submitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />

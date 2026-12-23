@@ -120,7 +120,7 @@ export function MenuSheet({ open, onOpenChange }: MenuSheetProps) {
               />
             </div>
 
-            <div className="border-t border-border pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <Button
                 variant="ghost"
                 className="h-11 w-full justify-start gap-3 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -129,6 +129,9 @@ export function MenuSheet({ open, onOpenChange }: MenuSheetProps) {
                 <LogOut className="size-5" />
                 Log out
               </Button>
+              <p className="px-3 pb-1 text-[11px] text-muted-foreground">
+                Place data © OpenStreetMap contributors
+              </p>
             </div>
           </div>
         </SheetContent>
@@ -200,6 +203,9 @@ export function MenuSheet({ open, onOpenChange }: MenuSheetProps) {
             </p>
             <p className="rounded-lg bg-muted px-3 py-2 text-xs">
               API mode: <span className="font-semibold text-foreground">{env.useMocks ? 'Mock API (MSW)' : 'Live Backend'}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Place data © OpenStreetMap contributors (ODbL).
             </p>
           </div>
         </DialogContent>
