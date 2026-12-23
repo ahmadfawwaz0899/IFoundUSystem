@@ -39,6 +39,12 @@ def test_location_score_by_distance_and_name():
     assert scoring.location_score(None, None, None, None, None, "x") is None
 
 
+def test_location_score_separates_places_on_campus():
+    kict, kict_cafe, library = (3.254, 101.72958), (3.25384, 101.72899), (3.25129, 101.73642)
+    assert scoring.location_score(*kict, None, *kict_cafe, None) == 100.0  # about 70 m
+    assert 55 < scoring.location_score(*kict, None, *library, None) < 70  # about 820 m
+
+
 def test_combine_reweights_missing_signals():
     # Only image available: score equals the image score.
     assert scoring.combine({"image": 90.0, "text": None, "category": None, "location": None, "time": None}) == 90.0

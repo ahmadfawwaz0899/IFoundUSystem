@@ -27,8 +27,8 @@ IMAGE_IMAGE_RANGE = (0.50, 0.95)  # CLIP photo vs photo
 TEXT_IMAGE_RANGE = (0.15, 0.35)  # CLIP description vs photo (cross-modal scores are lower)
 TEXT_TEXT_RANGE = (0.20, 0.90)  # MiniLM description vs description
 
-LOCATION_FULL_KM = 0.5  # within 500 m = 100%
-LOCATION_ZERO_KM = 20.0  # 20 km or more = 0%
+LOCATION_FULL_KM = 0.1  # within 100 m = 100%
+LOCATION_ZERO_KM = 2.0  # 2 km or more = 0% (IIUM Gombak is about 1.7 km across)
 TIME_ZERO_DAYS = 60  # found 60+ days after it was lost = 0%
 
 
